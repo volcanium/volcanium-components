@@ -96,6 +96,8 @@ export type TranslationKey =
   | "accounts"
   | "apps"
   | "switch_app"
+  | "apps_reorder"
+  | "apps_reorder_done"
   | "add_account"
   | "remove_account"
   | "previous_month"
@@ -230,6 +232,8 @@ const dictionaries: Record<"fr" | "en", Dictionary> = {
     accounts: "Comptes",
     apps: "Applications",
     switch_app: "Changer d'application",
+    apps_reorder: "Réorganiser les applications",
+    apps_reorder_done: "Terminer la réorganisation",
     add_account: "Ajouter un compte",
     remove_account: "Retirer ce compte",
     previous_month: "Mois précédent",
@@ -361,6 +365,8 @@ const dictionaries: Record<"fr" | "en", Dictionary> = {
     accounts: "Accounts",
     apps: "Applications",
     switch_app: "Switch application",
+    apps_reorder: "Reorder applications",
+    apps_reorder_done: "Done reordering",
     add_account: "Add an account",
     remove_account: "Remove this account",
     previous_month: "Previous month",

@@ -16,6 +16,7 @@ import {
   IconUserCog,
   IconDotsVertical,
   IconApps,
+  IconPencil,
   IconChevronDown,
 } from "@tabler/icons-react";
 import Title from "../ui/Title";
@@ -112,7 +113,7 @@ export interface UserMenuProps {
 export interface AppSwitcherApp {
   id: string;
   name: string;
-  /** Where the app lives; clicking the row goes there (unless `onSelect` is provided). */
+  /** Where the app lives. Rendered as a real link (`<a href>`): middle click, Ctrl/Cmd + click and dragging it to a tab bar open it elsewhere. */
   url?: string;
   /** Logo URL. Falls back to the initial of the app name when missing or when it fails to load. */
   logoUrl?: string;
@@ -123,11 +124,12 @@ export interface AppSwitcherApp {
 export interface AppSwitcherProps {
   /** Apps the user has access to. */
   apps: AppSwitcherApp[];
-  /** Overrides the default navigation (`window.location.assign(app.url)`). */
+  /** Overrides the default navigation for a plain left click (modified clicks and middle click still follow the link). */
   onSelect?: (app: AppSwitcherApp) => void;
   loading?: boolean;
   labels?: { title?: string; button?: string };
-  /** Makes the apps re-orderable (drag and drop, or Alt + arrow keys on a focused app). Called once, with the ids in their new order,
+  /** Makes the apps re-orderable: a small pencil in the panel header turns on the re-ordering mode (drag and drop; Alt + arrow keys on a focused app also works).
+   *  Outside that mode the apps are plain links (dragging gives the link, not a re-order). Called once, with the ids in their new order,
    *  when the move ends; the host persists it and passes `apps` back in that order. */
   onReorder?: (ids: string[]) => void;
 }
@@ -267,6 +269,7 @@ function AppLogo({ app }: { app: AppSwitcherApp }) {
         src={app.logoUrl}
         alt=""
         referrerPolicy="no-referrer"
+        draggable={false}
         onError={() => setFailedUrl(app.logoUrl ?? null)}
         className="w-12 h-12 shrink-0 object-contain"
       />
@@ -292,6 +295,7 @@ function AppSwitcherPanel({
   const panelRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
   // Re-ordering: while an app is dragged the grid shows the order it would have; it is committed (onReorder) on drop.
+  const [editing, setEditing] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [preview, setPreview] = useState<string[] | null>(null);
   const ids = preview ?? apps.map((a) => a.id);
@@ -356,12 +360,6 @@ function AppSwitcherPanel({
 
   if (!coords) return null;
 
-  const go = (app: AppSwitcherApp) => {
-    onClose();
-    if (onSelect) onSelect(app);
-    else if (app.url) window.location.assign(app.url);
-  };
-
   return createPortal(
     <motion.div
       ref={panelRef}
@@ -372,9 +370,24 @@ function AppSwitcherPanel({
       style={{ position: "fixed", top: coords.top, left: coords.left }}
       className="z-[999] w-72 max-w-[85vw] max-sm:max-h-[calc(100dvh-1.5rem)] max-sm:overflow-y-auto rounded-2xl border border-vc-line bg-vc-container shadow-xl p-2 flex flex-col gap-1"
     >
-      <p className="px-2 pt-1.5 pb-2 text-[11px] font-semibold uppercase tracking-wide text-vc-secondary/50">
-        {labels?.title ?? t("apps")}
-      </p>
+      <div className="flex items-center justify-between gap-2 px-2 pt-1.5 pb-2">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-vc-secondary/50">{labels?.title ?? t("apps")}</p>
+        {onReorder && !loading && (
+          <button
+            type="button"
+            onClick={() => { setEditing((v) => !v); setDragId(null); setPreview(null); }}
+            aria-pressed={editing}
+            aria-label={editing ? t("apps_reorder_done") : t("apps_reorder")}
+            title={editing ? t("apps_reorder_done") : t("apps_reorder")}
+            className={clsx(
+              "shrink-0 w-6 h-6 flex items-center justify-center rounded-md text-vc-secondary/60 hover:text-vc-secondary hover:bg-vc-veil transition-colors cursor-pointer",
+              editing && "bg-vc-veil text-vc-main",
+            )}
+          >
+            {editing ? <IconCheck size={14} stroke={2} /> : <IconPencil size={14} stroke={1.75} />}
+          </button>
+        )}
+      </div>
       {loading ? (
         <div className="flex items-center justify-center py-6">
           <div className="w-5 h-5 border-2 border-vc-main border-t-transparent rounded-full animate-spin" />
@@ -382,39 +395,58 @@ function AppSwitcherPanel({
       ) : (
         // Grille façon « applications Google » : 3 logos par rangée, nom plus petit sous le logo.
         <div className="grid grid-cols-3 gap-1 max-h-80 overflow-y-auto vc-scroll-hover">
-          {shown.map((app) => (
-            <button
-              key={app.id}
-              type="button"
-              // An active (current) app stays draggable: a disabled button would swallow the drag.
-              aria-disabled={app.active || undefined}
-              draggable={Boolean(onReorder)}
-              onDragStart={onReorder ? (e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", app.id); setDragId(app.id); setPreview(apps.map((a) => a.id)); } : undefined}
-              onDragOver={onReorder && dragId ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setPreview((p) => { const list = p ?? apps.map((a) => a.id); return moveId(list, dragId, list.indexOf(app.id)); }); } : undefined}
-              onDrop={onReorder && dragId ? (e) => { e.preventDefault(); endDrag(true); } : undefined}
-              onDragEnd={onReorder ? () => endDrag(false) : undefined}
-              onKeyDown={onReorder ? (e) => {
-                if (!e.altKey || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
-                const list = apps.map((a) => a.id);
-                const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" ? -3 : 3;
-                const next = moveId(list, app.id, list.indexOf(app.id) + step);
-                if (next === list) return;
-                e.preventDefault();
-                onReorder(next);
-              } : undefined}
-              onClick={() => { if (!app.active) go(app); }}
-              title={app.name}
-              aria-current={app.active ? "true" : undefined}
-              className={clsx(
-                "flex min-w-0 flex-col items-center gap-1.5 rounded-xl px-1 py-2.5 max-sm:min-h-11 text-center transition-colors",
-                app.active ? "bg-vc-veil-strong" : "cursor-pointer hover:bg-vc-veil",
-                dragId === app.id && "opacity-50",
-              )}
-            >
-              <AppLogo app={app} />
-              <p className={clsx("w-full text-[11px] leading-tight truncate", app.active ? "font-semibold text-vc-main" : "font-medium")}>{app.name}</p>
-            </button>
-          ))}
+          {shown.map((app) => {
+            const reorder = Boolean(onReorder) && editing;
+            return (
+              // A real link: middle click / Ctrl-Cmd click / dragging to a tab bar work natively. In re-ordering mode (pencil) the href is dropped so the drag only moves the app.
+              <a
+                key={app.id}
+                href={reorder ? undefined : app.url}
+                role={reorder || !app.url ? "button" : undefined}
+                tabIndex={reorder || !app.url ? 0 : undefined}
+                // An active (current) app stays draggable: a disabled control would swallow the drag.
+                aria-disabled={app.active || undefined}
+                draggable={reorder ? true : undefined}
+                onDragStart={reorder ? (e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", app.id); setDragId(app.id); setPreview(apps.map((a) => a.id)); } : undefined}
+                onDragOver={reorder && dragId ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setPreview((p) => { const list = p ?? apps.map((a) => a.id); return moveId(list, dragId, list.indexOf(app.id)); }); } : undefined}
+                onDrop={reorder && dragId ? (e) => { e.preventDefault(); endDrag(true); } : undefined}
+                onDragEnd={reorder ? () => endDrag(false) : undefined}
+                onKeyDown={(e) => {
+                  if (reorder && onReorder && e.altKey && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+                    const list = apps.map((a) => a.id);
+                    const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" ? -3 : 3;
+                    const next = moveId(list, app.id, list.indexOf(app.id) + step);
+                    if (next === list) return;
+                    e.preventDefault();
+                    onReorder(next);
+                    return;
+                  }
+                  // Without href (re-ordering mode, or no url) Enter / Space must still act like a button.
+                  if (!reorder && !app.url && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); if (!app.active) { onClose(); onSelect?.(app); } }
+                }}
+                onClick={(e) => {
+                  if (reorder) return void e.preventDefault();
+                  // Ctrl / Cmd / Shift / Alt + click: let the browser open the link where the user asked.
+                  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                  if (app.active) return void e.preventDefault();
+                  if (onSelect) { e.preventDefault(); onClose(); onSelect(app); return; }
+                  if (!app.url) return void e.preventDefault();
+                  onClose(); // the link itself navigates
+                }}
+                title={app.name}
+                aria-current={app.active ? "true" : undefined}
+                className={clsx(
+                  "flex min-w-0 flex-col items-center gap-1.5 rounded-xl px-1 py-2.5 max-sm:min-h-11 text-center no-underline text-inherit transition-colors",
+                  app.active ? "bg-vc-veil-strong" : "cursor-pointer hover:bg-vc-veil",
+                  reorder && "cursor-grab ring-1 ring-dashed ring-vc-line-strong",
+                  dragId === app.id && "opacity-50",
+                )}
+              >
+                <AppLogo app={app} />
+                <p className={clsx("w-full text-[11px] leading-tight truncate", app.active ? "font-semibold text-vc-main" : "font-medium")}>{app.name}</p>
+              </a>
+            );
+          })}
         </div>
       )}
     </motion.div>,
