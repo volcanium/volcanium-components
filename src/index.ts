@@ -15,6 +15,8 @@ export { InformationButton } from "./components/ui/InformationButton";
 export type { InformationButtonProps } from "./components/ui/InformationButton";
 export { default as Select } from "./components/ui/Select";
 export type { SelectProps, SelectOption } from "./components/ui/Select";
+export { default as MultiSelect } from "./components/ui/MultiSelect";
+export type { MultiSelectProps, MultiSelectOption } from "./components/ui/MultiSelect";
 export { default as DatePicker } from "./components/ui/DatePicker";
 export type { DatePickerProps, DatePickerLanguage } from "./components/ui/DatePicker";
 export { parseTypedDate } from "./components/ui/DatePicker";
