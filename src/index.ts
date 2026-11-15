@@ -31,7 +31,7 @@ export type { ToastProps } from "./components/ui/Toast";
 export { notify } from "./components/ui/notify";
 export { default as InDev } from "./components/ui/InDev";
 export { default as Input } from "./components/ui/Input";
-export { default as Table } from "./components/ui/Table";
+export { default as Table, TableIconButton } from "./components/ui/Table";
 export type {
   TableProps,
   TableColumnDef,
