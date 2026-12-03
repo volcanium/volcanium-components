@@ -39,7 +39,8 @@ export interface NotificationItem {
 type ServerEvent =
   | { type: "snapshot"; items: NotificationItem[] }
   | { type: "notify"; item: NotificationItem }
-  | { type: "dismiss"; id: string };
+  | { type: "dismiss"; id: string }
+  | { type: "history" };
 
 export interface NotificationsApi {
   items: readonly NotificationItem[];
@@ -67,7 +68,16 @@ export interface NotificationProviderProps {
   children: ReactNode;
 }
 
+/** Ce dont la cloche a besoin (historique conserve par Compte) : adresse de Compte, compte courant, un compteur qui change a chaque evenement, et l'ouverture d'une adresse. */
+export interface NotificationHistoryContext {
+  base: string;
+  userId: string;
+  /** Change a chaque evenement de notification : la cloche recharge son historique. */
+  version: number;
+  openHref(href: string): void;
+}
 const Ctx = createContext<NotificationsApi | null>(null);
+const HistoryCtx = createContext<NotificationHistoryContext | null>(null);
 const trim = (u: string) => u.replace(/\/+$/, "");
 const EMPTY: readonly NotificationItem[] = [];
 
@@ -120,6 +130,7 @@ export function NotificationProvider({ compteUrl, userId, showCards = true, ring
   const [tick, setTick] = useState(0); // re-evalue `suppress` au retour sur l'onglet
   const ctl = useRef<{ pause(id: string): void; resume(id: string): void } | null>(null);
   const [ringing, setRinging] = useState<ReadonlySet<string>>(new Set()); // appels pour lesquels CET onglet sonne
+  const [historyVersion, setHistoryVersion] = useState(0);
 
   useEffect(() => {
     setItems(EMPTY);
@@ -204,6 +215,8 @@ export function NotificationProvider({ compteUrl, userId, showCards = true, ring
     };
 
     const handle = (ev: ServerEvent) => {
+      if (ev.type === "history") { setHistoryVersion((n) => n + 1); return; }
+      if (ev.type === "notify" || ev.type === "snapshot") setHistoryVersion((n) => n + 1);
       if (ev.type === "snapshot") {
         const keep = new Set(ev.items.map((n) => n.id));
         for (const id of [...timers.keys()]) if (!keep.has(id)) drop(id);
@@ -287,8 +300,11 @@ export function NotificationProvider({ compteUrl, userId, showCards = true, ring
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const visible = useMemo(() => (suppress ? items.filter((n) => !isSuppressed(n)) : items), [items, tick, !!suppress, isSuppressed]);
   const api = useMemo<NotificationsApi>(() => ({ items: visible, dismiss, run }), [visible, dismiss, run]);
+  const openLink = useCallback((href: string) => { if (!openRef.current?.(href)) window.open(href, "_blank", "noopener,noreferrer"); }, []);
+  const historyApi = useMemo<NotificationHistoryContext | null>(() => (userId ? { base, userId, version: historyVersion, openHref: openLink } : null), [base, userId, historyVersion, openLink]);
   return (
     <Ctx.Provider value={api}>
+      <HistoryCtx.Provider value={historyApi}>
       {children}
       {showCards && visible.length > 0 && (
         <div className="pointer-events-none fixed right-4 top-4 max-sm:top-[max(1rem,env(safe-area-inset-top))] z-[100] flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2" aria-live="assertive">
@@ -304,8 +320,14 @@ export function NotificationProvider({ compteUrl, userId, showCards = true, ring
           ))}
         </div>
       )}
+      </HistoryCtx.Provider>
     </Ctx.Provider>
   );
+}
+
+/** Pour la cloche (`NotificationBell`) : `null` hors de `NotificationProvider` ou sans compte connecte. */
+export function useNotificationHistoryContext(): NotificationHistoryContext | null {
+  return useContext(HistoryCtx);
 }
 
 /** Notifications en cours ; `undefined` hors de `NotificationProvider` (rien ne casse). */

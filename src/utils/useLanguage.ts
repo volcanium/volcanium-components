@@ -130,6 +130,13 @@ export type TranslationKey =
   | "notif_open"
   | "notif_reply"
   | "notif_dismiss"
+  | "notif_bell"
+  | "notif_history_title"
+  | "notif_history_empty"
+  | "notif_mark_all"
+  | "notif_clear"
+  | "notif_unread"
+  | "notif_just_now"
   | "notif_body_call_incoming"
   | "notif_body_call_incoming_audio";
 
@@ -266,6 +273,13 @@ const dictionaries: Record<"fr" | "en", Dictionary> = {
     notif_open: "Ouvrir",
     notif_reply: "Répondre",
     notif_dismiss: "Ignorer",
+    notif_bell: "Notifications",
+    notif_history_title: "Notifications",
+    notif_history_empty: "Rien de nouveau pour l’instant.",
+    notif_mark_all: "Tout marquer comme lu",
+    notif_clear: "Tout effacer",
+    notif_unread: "{n} non lues",
+    notif_just_now: "À l’instant",
     notif_body_call_incoming: "Appel vidéo entrant…",
     notif_body_call_incoming_audio: "Appel audio entrant…",
   },
@@ -399,6 +413,13 @@ const dictionaries: Record<"fr" | "en", Dictionary> = {
     notif_open: "Open",
     notif_reply: "Reply",
     notif_dismiss: "Dismiss",
+    notif_bell: "Notifications",
+    notif_history_title: "Notifications",
+    notif_history_empty: "Nothing new right now.",
+    notif_mark_all: "Mark all as read",
+    notif_clear: "Clear all",
+    notif_unread: "{n} unread",
+    notif_just_now: "Just now",
     notif_body_call_incoming: "Incoming video call…",
     notif_body_call_incoming_audio: "Incoming audio call…",
   },
@@ -431,6 +452,13 @@ const es: Dictionary = {
   notif_open: "Abrir",
   notif_reply: "Responder",
   notif_dismiss: "Cerrar",
+  notif_bell: "Notificaciones",
+  notif_history_title: "Notificaciones",
+  notif_history_empty: "Nada nuevo por ahora.",
+  notif_mark_all: "Marcar todo como leído",
+  notif_clear: "Borrar todo",
+  notif_unread: "{n} sin leer",
+  notif_just_now: "Ahora mismo",
   notif_body_call_incoming: "Videollamada entrante…",
   notif_body_call_incoming_audio: "Llamada de audio entrante…",
 };

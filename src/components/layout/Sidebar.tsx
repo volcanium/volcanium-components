@@ -25,6 +25,7 @@ import { useLanguage } from "../../utils/useLanguage";
 import { formatUserTitle, getInitials } from "../../utils/userIdentity";
 import PresenceDot, { PRESENCE_STATUSES, presenceLabelKey, type ManualPresence, type PresenceStatus } from "../../presence/PresenceDot";
 import { usePresence, type PresenceApi } from "../../presence/PresenceProvider";
+import NotificationBell from "../../notifications/NotificationBell";
 
 // ---------------------------------------------
 // Types
@@ -1261,6 +1262,7 @@ export default function Sidebar({
         <div className="flex flex-col gap-5 w-full">
           <div className="relative flex flex-row items-center gap-3 w-full h-10" ref={headerRef}>
             <Header openFnc={toggleOpen} open={open} title={title} subtitle={subtitle} />
+            {open && <NotificationBell />}
             {open && appSwitcher && (
               <button
                 type="button"

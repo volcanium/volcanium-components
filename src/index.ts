@@ -129,6 +129,8 @@ export type { ProfileCard, PublicProfileFields } from "./profile/useProfileCard"
 export { NotificationProvider, useNotifications } from "./notifications/NotificationProvider";
 export type { NotificationProviderProps, NotificationsApi, NotificationItem, NotificationAction } from "./notifications/NotificationProvider";
 export { default as NotificationCard } from "./notifications/NotificationCard";
+export { default as NotificationBell, relativeTime } from "./notifications/NotificationBell";
+export type { NotificationHistoryEntry } from "./notifications/NotificationBell";
 export type { NotificationCardProps } from "./notifications/NotificationCard";
 export { startRingtone } from "./notifications/ringtone";
 export { playChime, chimeTimbreFor } from "./notifications/chime";
