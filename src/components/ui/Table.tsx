@@ -100,6 +100,20 @@ export interface TableProps<Row extends Record<string, any>> {
   onRowClick?: (row: Row) => void;
   modifMethod?: (params: CellValueChangedEvent<Row>) => void;
   newRow?: NewRowConfig;
+  /**
+   * Affiche un bouton « + » dans la barre d'outils du haut (à côté de « Recharger ») qui appelle ce
+   * rappel : pour une création gérée par l'application (page ou modale à elle) plutôt que par le
+   * formulaire intégré de `newRow`. Sans effet quand `newRow` est défini, qui garde son propre bouton.
+   */
+  addRequest?: () => void;
+  /** Info-bulle du bouton de `addRequest`. Par défaut, le libellé « Ajouter » du tableau. */
+  addLabel?: string;
+  /**
+   * Boutons supplémentaires de la barre d'outils, affichés quand au moins une ligne est
+   * sélectionnée (avant « Supprimer ») : ex. « Dupliquer ». Reçoit les lignes sélectionnées ; rendre
+   * des `TableIconButton` pour garder l'allure de la barre.
+   */
+  selectionActions?: (selectedRows: Row[]) => ReactNode;
   searchPlaceholder?: string;
   className?: string;
   /**
@@ -137,6 +151,9 @@ export default function Table<Row extends Record<string, any>>({
   openRequest,
   modifMethod,
   newRow,
+  addRequest,
+  addLabel,
+  selectionActions,
   searchPlaceholder,
   className,
   serverSide = false,
@@ -483,6 +500,7 @@ export default function Table<Row extends Record<string, any>>({
                       <IconExternalLink size={16} />
                     </TableIconButton>
                   )}
+                  {selectionActions?.(selectedRows)}
                   {showDelete && (
                     <TableIconButton tooltip={t("table_delete_selection")} onClick={() => setShowDeleteModal(true)}>
                       <IconTrash size={16} />
@@ -514,6 +532,11 @@ export default function Table<Row extends Record<string, any>>({
               </TableIconButton>
               {newRow && (
                 <TableIconButton tooltip={newRow.button?.name || t("table_add")} onClick={() => setShowAddModal(true)}>
+                  <IconPlus size={16} />
+                </TableIconButton>
+              )}
+              {addRequest && !newRow && (
+                <TableIconButton tooltip={addLabel || t("table_add")} onClick={addRequest}>
                   <IconPlus size={16} />
                 </TableIconButton>
               )}
@@ -875,7 +898,7 @@ function ColumnFilterButton({
   );
 }
 
-function TableIconButton({
+export function TableIconButton({
   tooltip,
   onClick,
   children,

@@ -117,6 +117,7 @@ export type TranslationKey =
   | "file_counter"
   | "file_preview"
   | "file_remove"
+  | "multiselect_remove"
   | "confirm_retype"
   | "presence_label"
   | "presence_online"
@@ -260,6 +261,7 @@ const dictionaries: Record<"fr" | "en", Dictionary> = {
     file_counter: "{current} sur {total}",
     file_preview: "Aperçu de {name}",
     file_remove: "Retirer {name}",
+    multiselect_remove: "Retirer {name}",
     confirm_retype: "Pour confirmer, saisissez : {text}",
     presence_label: "Statut",
     presence_online: "En ligne",
@@ -400,6 +402,7 @@ const dictionaries: Record<"fr" | "en", Dictionary> = {
     file_counter: "{current} of {total}",
     file_preview: "Preview {name}",
     file_remove: "Remove {name}",
+    multiselect_remove: "Remove {name}",
     confirm_retype: "To confirm, type: {text}",
     presence_label: "Status",
     presence_online: "Online",
