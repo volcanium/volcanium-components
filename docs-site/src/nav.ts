@@ -14,6 +14,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { path: "/config/volcanium-provider", label: "VolcaniumProvider" },
       { path: "/ui/theme-toggle", label: "ThemeToggle" },
+      { path: "/ui/language-switcher", label: "LanguageSwitcher" },
     ],
   },
   {

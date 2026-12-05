@@ -28,6 +28,7 @@ import ConfirmModalDoc from "./pages/ui/ConfirmModalDoc";
 import FullPageLoaderDoc from "./pages/ui/FullPageLoaderDoc";
 import DatePickerDoc from "./pages/ui/DatePickerDoc";
 import ThemeToggleDoc from "./pages/ui/ThemeToggleDoc";
+import LanguageSwitcherDoc from "./pages/ui/LanguageSwitcherDoc";
 
 import CenterDoc from "./pages/layout/CenterDoc";
 import GridDoc from "./pages/layout/GridDoc";
@@ -106,6 +107,7 @@ export default function App() {
           <Route path="/ui/full-page-loader" element={<FullPageLoaderDoc />} />
           <Route path="/ui/date-picker" element={<DatePickerDoc />} />
           <Route path="/ui/theme-toggle" element={<ThemeToggleDoc />} />
+          <Route path="/ui/language-switcher" element={<LanguageSwitcherDoc />} />
 
           <Route path="/layout/center" element={<CenterDoc />} />
           <Route path="/layout/grid" element={<GridDoc />} />

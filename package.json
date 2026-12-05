@@ -3,7 +3,7 @@
   "license": "MIT",
   "author": "Volcanium Studio (https://volcanium.eu)",
   "homepage": "https://volcanium.eu",
-  "version": "3.32.0",
+  "version": "3.33.0",
   "description": "UI Components Library for Volcanium",
   "main": "dist/index.js",
   "module": "dist/index.mjs",

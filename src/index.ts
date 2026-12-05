@@ -3,6 +3,10 @@ export * from "./components/config/VolcaniumProvider";
 export { useTheme } from "./utils/useTheme";
 export { getInitials, formatUserTitle, truncateWithEllipsis, USER_SUBTITLE_MAX_LENGTH } from "./utils/userIdentity";
 export { default as ThemeToggle } from "./components/ui/ThemeToggle";
+export { default as LanguageSwitcher } from "./components/ui/LanguageSwitcher";
+export type { LanguageSwitcherProps } from "./components/ui/LanguageSwitcher";
+export { SUPPORTED_LANGUAGES, LANGUAGE_LABELS, normalizeLanguage, detectBrowserLanguage, readSharedLanguage, writeSharedLanguage } from "./utils/languageStorage";
+export type { SupportedLanguage } from "./utils/languageStorage";
 
 // --- ui ---
 export { default as Title } from "./components/ui/Title";
@@ -134,6 +138,10 @@ export { default as NotificationCard } from "./notifications/NotificationCard";
 export { default as NotificationBell, relativeTime } from "./notifications/NotificationBell";
 export type { NotificationHistoryEntry } from "./notifications/NotificationBell";
 export type { NotificationCardProps } from "./notifications/NotificationCard";
+
+// Volcanium IA : invisible quand elle n'est pas active (claim org_apps).
+export { AiProvider, AiOnly, useAi, aiEnabled, AI_APP_KEY } from "./ai/AiProvider";
+export type { AiProviderProps, AiState } from "./ai/AiProvider";
 export { startRingtone } from "./notifications/ringtone";
 export { playChime, chimeTimbreFor } from "./notifications/chime";
 export type { ChimeTimbre } from "./notifications/chime";
@@ -202,3 +210,7 @@ export { default as OriginTag } from "./contacts/OriginTag";
 
 export { legalLinkLabel, LEGAL_LINK_LABELS, LEGAL_LINK_IDS } from "./components/layout/legalLabels";
 export type { LegalLinkId } from "./components/layout/legalLabels";
+export { AiLauncher } from "./ai/AiLauncher";
+export type { AiLauncherProps } from "./ai/AiLauncher";
+export { useAiPageContext, useCurrentAiContext, encodeAiContext } from "./ai/pageContext";
+export type { AiPageContext } from "./ai/pageContext";

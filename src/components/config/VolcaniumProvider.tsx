@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState, ReactNode } from "react";
 import { readSharedTheme, writeSharedTheme } from "../../utils/themeStorage";
+import { normalizeLanguage, readSharedLanguage, resolveInitialLanguage, writeSharedLanguage } from "../../utils/languageStorage";
 
 export type VolcaniumLanguage = "fr" | "en" | string;
 export type VolcaniumTheme = "dark" | "light";
@@ -51,6 +52,11 @@ export interface VolcaniumProviderProps {
   themeStorageKey?: string | false;
   /** Cookie domain override (default: the parent domain of the page, e.g. `.volcanium.eu`; none on localhost). `false` = host-only cookie. */
   themeCookieDomain?: string | false;
+  /**
+   * Remembers the language like the theme (shared cookie `volcanium-lang` + localStorage) and, until the person picks one, starts from the
+   * browser language (fr/en/es, French otherwise). Defaults to `true`; `false` keeps the language in memory only.
+   */
+  languageStorage?: boolean;
 }
 
 /**
@@ -66,17 +72,23 @@ export interface VolcaniumProviderProps {
  * wrapper would simply never reach them. CSS variables cascade from `<html>`
  * to the whole document regardless of where a node's *DOM* parent is.
  */
-export function VolcaniumProvider({ children, config = {}, themeStorageKey = THEME_STORAGE_KEY, themeCookieDomain }: VolcaniumProviderProps) {
-  const [language, setLanguage] = useState<VolcaniumLanguage>(config.lang ?? defaultConfig.lang);
+export function VolcaniumProvider({ children, config = {}, themeStorageKey = THEME_STORAGE_KEY, themeCookieDomain, languageStorage = true }: VolcaniumProviderProps) {
+  const [language, setLanguageState] = useState<VolcaniumLanguage>(() => config.lang ?? (languageStorage ? resolveInitialLanguage() : defaultConfig.lang));
   const [theme, setThemeState] = useState<VolcaniumTheme>(config.theme ?? readStoredTheme(themeStorageKey) ?? defaultConfig.theme);
 
   // The app's own language/theme (props) stay the source of truth when they change.
   useEffect(() => {
-    if (config.lang) setLanguage(config.lang);
+    if (config.lang) setLanguageState(config.lang);
   }, [config.lang]);
   useEffect(() => {
     if (config.theme) setThemeState(config.theme);
   }, [config.theme]);
+
+  const setLanguage = (next: VolcaniumLanguage) => {
+    setLanguageState(next);
+    const supported = normalizeLanguage(next);
+    if (languageStorage && supported) writeSharedLanguage(supported, themeCookieDomain);
+  };
 
   const setTheme = (next: VolcaniumTheme) => {
     setThemeState(next);
@@ -88,6 +100,11 @@ export function VolcaniumProvider({ children, config = {}, themeStorageKey = THE
   useIsomorphicLayoutEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
+
+  // `<html lang>` follows the language (screen readers, hyphenation, native pickers).
+  useEffect(() => {
+    document.documentElement.setAttribute("lang", language);
+  }, [language]);
 
   // Another app (another subdomain) or another tab changed the shared cookie: follow it when this tab comes back into view.
   useEffect(() => {
@@ -103,6 +120,21 @@ export function VolcaniumProvider({ children, config = {}, themeStorageKey = THE
       document.removeEventListener("visibilitychange", sync);
     };
   }, [themeStorageKey, config.theme]);
+
+  // Same for the language chosen in another app or tab.
+  useEffect(() => {
+    if (!languageStorage || config.lang) return undefined;
+    const sync = () => {
+      const shared = readSharedLanguage();
+      if (shared) setLanguageState((cur) => (cur === shared ? cur : shared));
+    };
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [languageStorage, config.lang]);
 
   return (
     <VolcaniumContext.Provider value={{ language, setLanguage, theme, setTheme }}>

@@ -30,6 +30,7 @@ import { VolcaniumProvider, Button } from "@volcanium/volcanium-components";
 </VolcaniumProvider>
 ```
 
+- Langue (3.33.0) : comme le thème, elle est mémorisée dans un cookie partagé `volcanium-lang` (domaine parent, repli `localStorage`, désactivable avec `languageStorage={false}`). Sans choix, la langue du navigateur est détectée (fr/en/es, français à défaut) et `<html lang>` suit. `<LanguageSwitcher />` est le pendant de `ThemeToggle` ; `useLanguage().setLanguage` mémorise aussi. Une app qui passe `config.lang` reste maîtresse de sa langue (utiliser `onChange` du sélecteur).
 - `config.lang` / `config.theme` : la langue (et le thème) de l'app, suivis si elle change. Sans `config.theme`, le thème mémorisé est repris (`localStorage`, clé `volcanium-theme`, désactivable avec `themeStorageKey={false}`).
 - Tous les composants lisent leurs couleurs dans des variables CSS `vc-*` : voir `CONTRIBUTING.md`.
 
