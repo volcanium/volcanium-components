@@ -46,6 +46,7 @@ export const navGroups: NavGroup[] = [
       { path: "/ui/full-page-loader", label: "FullPageLoader" },
       { path: "/ui/information-button", label: "InformationButton" },
       { path: "/ui/in-dev", label: "InDev" },
+      { path: "/ui/ai-dock", label: "AiDock (chatbot IA)" },
     ],
   },
   {

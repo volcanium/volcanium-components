@@ -212,5 +212,10 @@ export { legalLinkLabel, LEGAL_LINK_LABELS, LEGAL_LINK_IDS } from "./components/
 export type { LegalLinkId } from "./components/layout/legalLabels";
 export { AiLauncher } from "./ai/AiLauncher";
 export type { AiLauncherProps } from "./ai/AiLauncher";
+// Chatbot flottant (mode standard de l'IA dans les apps, 3.34.0) et preference personnelle « assistant flottant » (Compte).
+export { AiDock } from "./ai/AiDock";
+export type { AiDockProps } from "./ai/AiDock";
+export { useAiAssistantPreference } from "./ai/aiPreference";
+export type { AiAssistantPreference } from "./ai/aiPreference";
 export { useAiPageContext, useCurrentAiContext, encodeAiContext } from "./ai/pageContext";
 export type { AiPageContext } from "./ai/pageContext";

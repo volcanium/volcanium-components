@@ -44,10 +44,23 @@ import { VolcaniumProvider, Button } from "@volcanium/volcanium-components";
 `<NotificationProvider compteUrl userId>` (dans `VolcaniumProvider`, à côté de `PresenceProvider`) ouvre un flux vers Volcanium Compte et affiche les notifications des autres apps : carte en haut à droite (`NotificationCard`) et sonnerie synthétisée pour les appels entrants. `useNotifications()` pour afficher soi-même. Voir `Documentation/09-notifications.md`.
 Depuis 3.11.0 : petit son synthétisé (`chime`, défaut `true`) pour les notifications non-appel et non `silent` (timbres message / mail / autre, `priority: "high"` plus marqué ; un seul onglet, un son par 1,2 s, pas de re-ding pour un même `id` en moins de 5 s, rien tant que la personne n'a pas cliqué dans la page), prop `suppress(item)` pour ne ni afficher ni sonner une notification dans cette app (ex. conversation déjà ouverte), icône par défaut selon `kind`, clic sur la carte = action `open`, expiration en pause au survol/focus, libellés fr/en/es.
 
+## Volcanium IA : chatbot flottant (3.34.0)
+
+Le mode standard de l'IA dans les apps est `<AiDock />` : un bouton rond en bas à droite ouvre un panneau ancré (~400×600 px sur grand écran, plein écran sur téléphone) qui contient le panel du hub IA en iframe (`?embed=1`). Il remplace `AiLauncher` (qui ouvre le hub dans un onglet et reste exporté pour un usage ponctuel dans une page précise).
+
+- Monter `<AiDock />` **une seule fois** dans la mise en page connectée, sous `AiProvider` (`orgApps`, `appUrl`, et `compteUrl` facultatif : à défaut, celui de `PresenceProvider`). Tous les libellés sont fournis par l'app (`label`, `title`, `closeLabel`, `openHubLabel`, `failedLabel`, puis `changedLabel` / `reloadLabel` pour la carte « L'IA a modifié des données. [Actualiser] »).
+- Les pages déclarent ce qu'elles affichent avec `useAiPageContext({ app, kind, id, title })` ; le dock le transmet à l'iframe à chaque changement (`postMessage`, origine du hub imposée).
+- `onChanged({ app, tool })` est appelé quand un outil d'écriture du hub réussit (message accepté seulement si l'origine ET la fenêtre sont celles de l'iframe) : l'app relit ses données. Sans `onChanged`, la carte propose de recharger la page.
+- Invisible si l'IA n'est pas active, sans `appUrl`, ou si la personne l'a désactivé : préférence `GET {compteUrl}/user/preferences/ai-assistant` -> `{ enabled: boolean }` (cookies inclus). Caché tant que la réponse n'est pas arrivée ; `enabled:false` masque ; erreur réseau ou 401 = activé. Dernier état gardé en `sessionStorage`. Hook `useAiAssistantPreference()` -> `{ enabled, loading }`.
+- L'iframe est créée à la première ouverture puis conservée (la conversation survit). Si elle ne charge pas en 15 s, un message renvoie vers « Ouvrir dans Volcanium IA ».
+
 ## Mobile (3.10.0)
 Sous **640 px** (point de rupture `sm` de Tailwind), les composants passent en mode téléphone : cibles tactiles de 40 à 44 px, champs à 16 px (pas de zoom iOS), menus, calendrier et fenêtres qui ne sortent pas de l'écran, `dvh`, zones sûres (`env(safe-area-inset-*)`), tableaux qui défilent à l'horizontale, infobulles désactivées (pas de survol). **À partir de 640 px rien ne change.** Ajouts facultatifs : `Sidebar` `hideMobileTrigger`, `MessageItem` `actionsVisible`, `MessageItem` `renderAuthor` (photo et nom de l'auteur cliquables, ex. dans un `ProfilePopover`), `VideoTile` `deafened` / `deafenedLabel` / `actionsVisible`. Utilitaire interne `isMobileViewport()` (`src/utils/viewport.ts`). Pour que les zones sûres s'appliquent, l'app met `viewport-fit=cover` dans sa balise `viewport`.
 
 ## Changelog
+
+### 3.34.0
+- `AiDock` (chatbot flottant), `useAiAssistantPreference`, `AiProvider compteUrl?`. `AiLauncher` conservé, plus le mode standard.
 
 ### 3.23.0
 - `legalLinkLabel(id, langue)`, `LEGAL_LINK_LABELS`, `LEGAL_LINK_IDS` : libellés courts uniques des liens légaux du pied de sidebar (CGU, Confidentialité, Mentions légales, Cookies, Vos droits ; fr/en/es), à utiliser dans toutes les apps.

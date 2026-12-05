@@ -2,7 +2,7 @@
 # Publie @volcanium/volcanium-components sur GitHub Packages : verifie, teste, construit, commite, tague, pousse, publie.
 # Le jeton est demande EN CACHE (rien d'affiche, rien d'ecrit, jamais en argument).
 # Jeton : classic, case `write:packages` (https://github.com/settings/tokens/new). A SUPPRIMER apres.
-# Usage : ./scripts/publish.sh            (version lue dans package.json)
+# Usage : COMMIT_NOTE="chatbot IA flottant (AiDock)" ./scripts/publish.sh   (version lue dans package.json)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -38,7 +38,7 @@ npm publish --userconfig "$RC" --access restricted
 
 echo "--- Commit, tag, push"
 git add -A -- . ':!.DS_Store'
-git commit -q -m "Version $VERSION : selecteur de langue (LanguageSwitcher, langue partagee) et Volcanium IA (AiProvider, AiLauncher, contexte de page)"
+git commit -q -m "Version $VERSION : ${COMMIT_NOTE:-publication}"
 git tag "$TAG"
 git push origin main
 git push origin "$TAG"

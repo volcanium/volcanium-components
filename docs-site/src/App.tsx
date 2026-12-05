@@ -13,6 +13,7 @@ import SelectDoc from "./pages/ui/SelectDoc";
 import ModalDoc from "./pages/ui/ModalDoc";
 import ToastDoc from "./pages/ui/ToastDoc";
 import InDevDoc from "./pages/ui/InDevDoc";
+import AiDockDoc from "./pages/ui/AiDockDoc";
 import InputDoc from "./pages/ui/InputDoc";
 import TableDoc from "./pages/ui/TableDoc";
 import TooltipButtonDoc from "./pages/ui/TooltipButtonDoc";
@@ -92,6 +93,7 @@ export default function App() {
           <Route path="/ui/modal" element={<ModalDoc />} />
           <Route path="/ui/toast" element={<ToastDoc />} />
           <Route path="/ui/in-dev" element={<InDevDoc />} />
+          <Route path="/ui/ai-dock" element={<AiDockDoc />} />
           <Route path="/ui/input" element={<InputDoc />} />
           <Route path="/ui/table" element={<TableDoc />} />
           <Route path="/ui/tooltip-button" element={<TooltipButtonDoc />} />
