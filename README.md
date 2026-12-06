@@ -54,10 +54,18 @@ Le mode standard de l'IA dans les apps est `<AiDock />` : un bouton rond en bas 
 - Invisible si l'IA n'est pas active, sans `appUrl`, ou si la personne l'a désactivé : préférence `GET {compteUrl}/user/preferences/ai-assistant` -> `{ enabled: boolean }` (cookies inclus). Caché tant que la réponse n'est pas arrivée ; `enabled:false` masque ; erreur réseau ou 401 = activé. Dernier état gardé en `sessionStorage`. Hook `useAiAssistantPreference()` -> `{ enabled, loading }`.
 - L'iframe est créée à la première ouverture puis conservée (la conversation survit). Si elle ne charge pas en 15 s, un message renvoie vers « Ouvrir dans Volcanium IA ».
 
+### Ouvrir le chatbot par programme et demander sur un texte (3.35.0)
+
+- `openAiAssistant({ prompt?, send?, newChat?, context? }): boolean` : ouvre le panneau et pré-remplit le champ (`postMessage({ type: "volcanium-ia:prefill", text, send?, newChat? }, originHub)`). Sans dépendance de rendu (évènement navigateur écouté par `AiDock`). Retourne `false`, sans effet ni erreur, si aucun `AiDock` actif (IA inactive, préférence désactivée, non monté). `context` prime sur le contexte de la page (ex. brouillon de mail) jusqu'à la fermeture du panneau, puis `useCurrentAiContext` reprend. Iframe pas encore créée : elle l'est, et le pré-remplissage part après son `load` (une seule fois si `send`).
+- `<AiSelectionAsk label />` (ou `<AiDock selectionAsk selectionAskLabel />`) : bulle « Demander à l'IA » près d'un texte sélectionné (3 à 4000 caractères) ; au clic, le chatbot s'ouvre avec `Sur ce texte :\n« … »\n\n` (non envoyé). Jamais dans les champs modifiables / contenteditable, le chatbot, ni dans une zone `data-vc-ai-ignore`. Disparaît à la perte de sélection, Échap, défilement marqué. Au-dessus de la sélection sur tactile.
+
 ## Mobile (3.10.0)
 Sous **640 px** (point de rupture `sm` de Tailwind), les composants passent en mode téléphone : cibles tactiles de 40 à 44 px, champs à 16 px (pas de zoom iOS), menus, calendrier et fenêtres qui ne sortent pas de l'écran, `dvh`, zones sûres (`env(safe-area-inset-*)`), tableaux qui défilent à l'horizontale, infobulles désactivées (pas de survol). **À partir de 640 px rien ne change.** Ajouts facultatifs : `Sidebar` `hideMobileTrigger`, `MessageItem` `actionsVisible`, `MessageItem` `renderAuthor` (photo et nom de l'auteur cliquables, ex. dans un `ProfilePopover`), `VideoTile` `deafened` / `deafenedLabel` / `actionsVisible`. Utilitaire interne `isMobileViewport()` (`src/utils/viewport.ts`). Pour que les zones sûres s'appliquent, l'app met `viewport-fit=cover` dans sa balise `viewport`.
 
 ## Changelog
+
+### 3.35.0
+- `openAiAssistant` (ouverture du chatbot par programme, pré-remplissage `volcanium-ia:prefill`, contexte prioritaire), `AiSelectionAsk` (bulle « Demander à l'IA » sur sélection), `AiDock` props `selectionAsk` / `selectionAskLabel`.
 
 ### 3.34.0
 - `AiDock` (chatbot flottant), `useAiAssistantPreference`, `AiProvider compteUrl?`. `AiLauncher` conservé, plus le mode standard.

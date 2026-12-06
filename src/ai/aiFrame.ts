@@ -47,3 +47,33 @@ export function parseChanged(
   if (!d || typeof d !== "object" || d.type !== AI_CHANGED_MESSAGE || d.ok !== true) return null;
   return { app: typeof d.app === "string" ? d.app : "", tool: typeof d.tool === "string" ? d.tool : "" };
 }
+
+export const AI_PREFILL_MESSAGE = "volcanium-ia:prefill";
+
+/** Longueur maximale d'une consigne pre-remplie (garde-fou : le champ du hub n'a pas a recevoir un document entier). */
+export const MAX_PREFILL_LENGTH = 8000;
+
+export interface AiPrefill {
+  text: string;
+  send?: boolean;
+  newChat?: boolean;
+}
+
+/** Message `volcanium-ia:prefill` envoye a l'iframe : remplit le champ de saisie (et envoie si `send`). */
+export function buildPrefill(p: AiPrefill): { type: string; text: string; send?: boolean; newChat?: boolean } {
+  return {
+    type: AI_PREFILL_MESSAGE,
+    text: p.text.slice(0, MAX_PREFILL_LENGTH),
+    ...(p.send ? { send: true } : {}),
+    ...(p.newChat ? { newChat: true } : {}),
+  };
+}
+
+/**
+ * Delais (ms) d'envoi du pre-remplissage apres confirmation de chargement de l'iframe. Le hub n'accuse pas reception : on laisse son
+ * application monter apres `load` (iframe neuve), et on ne repete l'envoi que s'il est sans danger (champ remplace, jamais `send`).
+ */
+export function prefillDelays(freshFrame: boolean, send: boolean): number[] {
+  if (!freshFrame) return [0];
+  return send ? [500] : [350, 1200];
+}

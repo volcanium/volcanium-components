@@ -5,9 +5,11 @@ import { IconExternalLink, IconSparkles, IconX } from "@tabler/icons-react";
 import IconButton from "../components/ui/IconButton";
 import Notice from "../components/ui/Notice";
 import { useAi } from "./AiProvider";
-import { AI_CONTEXT_MESSAGE, embedUrl, hubOrigin, hubUrl, parseChanged } from "./aiFrame";
+import { AI_CONTEXT_MESSAGE, buildPrefill, embedUrl, hubOrigin, hubUrl, parseChanged, prefillDelays } from "./aiFrame";
+import { listenAiOpen, type OpenAiAssistantOptions } from "./aiOpen";
 import { useAiAssistantPreference } from "./aiPreference";
-import { useCurrentAiContext } from "./pageContext";
+import { useCurrentAiContext, type AiPageContext } from "./pageContext";
+import { AiSelectionAsk } from "./AiSelectionAsk";
 
 export interface AiDockProps {
   /** Nom accessible du bouton flottant (traduit par l'app), ex. « Demander à l'IA ». */
@@ -31,6 +33,10 @@ export interface AiDockProps {
    * Fourni, il remplace la carte « Actualiser ».
    */
   onChanged?: (e: { app: string; tool: string }) => void;
+  /** Affiche aussi la bulle « Demander à l'IA » sur les sélections de texte (`AiSelectionAsk`). @default false */
+  selectionAsk?: boolean;
+  /** Texte de la bulle de sélection. @default label */
+  selectionAskLabel?: string;
   /** Classes ajoutées au bouton flottant (ajustements de position simples). */
   className?: string;
 }
@@ -51,10 +57,13 @@ const EDGE_RIGHT = "right-[max(1rem,env(safe-area-inset-right))]";
  * (`useAiAssistantPreference`) ; il reste caché tant que cette préférence n'est pas connue (pas de scintillement).
  * À monter une seule fois dans la mise en page connectée de l'app. L'iframe est créée à la première ouverture puis gardée masquée : la conversation survit.
  */
-export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, frameTitle, changedLabel, reloadLabel, onChanged, className }: AiDockProps) {
+export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, frameTitle, changedLabel, reloadLabel, onChanged, selectionAsk, selectionAskLabel, className }: AiDockProps) {
   const { enabled, appUrl } = useAi();
   const pref = useAiAssistantPreference();
-  const ctx = useCurrentAiContext();
+  const pageCtx = useCurrentAiContext();
+  // Contexte impose par `openAiAssistant({ context })` : prime sur celui de la page tant que le panneau reste lie a cette demande (jusqu'a sa fermeture).
+  const [override, setOverride] = useState<AiPageContext | null>(null);
+  const ctx = override ?? pageCtx;
   const origin = hubOrigin(appUrl);
   const active = enabled && !!appUrl && !!origin && pref.enabled && !pref.loading;
 
@@ -69,9 +78,16 @@ export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, fr
   const wasOpen = useRef(false);
   const live = useRef({ onChanged, ctx, origin });
   live.current = { onChanged, ctx, origin };
+  const pendingTimers = useRef<number[]>([]);
+  const overrideRef = useRef<AiPageContext | null>(null);
   const panelId = useMemo(() => `vc-ai-dock-${Math.random().toString(36).slice(2, 8)}`, []);
 
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => {
+    setOpen(false);
+    // Fin du lien avec la demande : retour au contexte de la page.
+    overrideRef.current = null;
+    setOverride(null);
+  }, []);
   const openPanel = () => {
     if (!src && appUrl) setSrc(embedUrl(appUrl, ctx));
     setOpen(true);
@@ -101,6 +117,43 @@ export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, fr
     if (!o) return;
     try { frame.current?.contentWindow?.postMessage({ type: AI_CONTEXT_MESSAGE, ctx: live.current.ctx }, o); } catch { /* iframe fermee */ }
   }, []);
+
+  const sendPrefill = useCallback((p: OpenAiAssistantOptions) => {
+    const o = live.current.origin;
+    if (!o || !p.prompt) return;
+    try { frame.current?.contentWindow?.postMessage(buildPrefill({ text: p.prompt, send: p.send, newChat: p.newChat }), o); } catch { /* iframe fermee */ }
+  }, []);
+  const clearPending = useCallback(() => { pendingTimers.current.forEach((t) => window.clearTimeout(t)); pendingTimers.current = []; }, []);
+  // Demande en attente de l'iframe (creee a l'instant ou en cours de chargement) : envoyee des que `load` est confirme.
+  const pendingPrefill = useRef<{ opts: OpenAiAssistantOptions; fresh: boolean } | null>(null);
+  const flushPrefill = useCallback(() => {
+    const p = pendingPrefill.current;
+    if (!p) return;
+    pendingPrefill.current = null;
+    clearPending();
+    for (const d of prefillDelays(p.fresh, !!p.opts.send)) {
+      pendingTimers.current.push(window.setTimeout(() => sendPrefill(p.opts), d));
+    }
+  }, [clearPending, sendPrefill]);
+  useEffect(() => clearPending, [clearPending]);
+
+  // `openAiAssistant()` : ouvre le panneau, impose le contexte fourni, puis pre-remplit quand l'iframe est prete.
+  const hasSrc = useRef(false);
+  hasSrc.current = !!src;
+  useEffect(() => {
+    if (!active || !appUrl) return undefined;
+    return listenAiOpen((opts) => {
+      if (opts.context) { overrideRef.current = opts.context; live.current = { ...live.current, ctx: opts.context }; setOverride(opts.context); }
+      const effective = overrideRef.current ?? pageCtx;
+      const fresh = !hasSrc.current;
+      if (fresh) { hasSrc.current = true; loaded.current = false; setSrc(embedUrl(appUrl, effective)); }
+      setOpen(true);
+      if (opts.prompt) {
+        pendingPrefill.current = { opts, fresh: fresh || !loaded.current };
+        if (!fresh && loaded.current) { sendContext(); flushPrefill(); }
+      } else if (loaded.current) sendContext();
+    });
+  }, [active, appUrl, pageCtx, sendContext, flushPrefill]);
 
   // La page change : on previent l'iframe deja chargee (sinon son adresse initiale porte deja le contexte ; `onLoad` rattrape l'intervalle).
   useEffect(() => {
@@ -150,7 +203,7 @@ export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, fr
       )}
       {src && (
         <div
-          ref={panel} id={panelId} role="dialog" aria-label={title} tabIndex={-1} data-open={open}
+          ref={panel} id={panelId} data-vc-ai-ignore="" role="dialog" aria-label={title} tabIndex={-1} data-open={open}
           onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }}
           className="fixed inset-0 z-40 flex min-h-0 flex-col overflow-hidden bg-vc-back pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] outline-none data-[open=false]:hidden sm:inset-auto sm:bottom-4 sm:right-4 sm:h-[min(600px,calc(100dvh-2rem))] sm:w-[400px] sm:max-w-[calc(100vw-2rem)] sm:rounded-xl sm:border sm:border-vc-line-strong sm:p-0 sm:shadow-2xl"
         >
@@ -176,11 +229,12 @@ export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, fr
             ref={frame} src={src} title={frameTitle ?? title} referrerPolicy="origin"
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
             className="min-h-0 w-full flex-1 border-0 bg-vc-back"
-            onLoad={() => { loaded.current = true; setFailed(false); sendContext(); }}
+            onLoad={() => { loaded.current = true; setFailed(false); sendContext(); flushPrefill(); }}
             onError={() => setFailed(true)}
           />
         </div>
       )}
+      {selectionAsk && <AiSelectionAsk label={selectionAskLabel ?? label} />}
     </div>,
     document.body,
   );

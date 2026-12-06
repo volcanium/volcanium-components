@@ -215,6 +215,10 @@ export type { AiLauncherProps } from "./ai/AiLauncher";
 // Chatbot flottant (mode standard de l'IA dans les apps, 3.34.0) et preference personnelle « assistant flottant » (Compte).
 export { AiDock } from "./ai/AiDock";
 export type { AiDockProps } from "./ai/AiDock";
+export { AiSelectionAsk } from "./ai/AiSelectionAsk";
+export type { AiSelectionAskProps } from "./ai/AiSelectionAsk";
+export { openAiAssistant } from "./ai/aiOpen";
+export type { OpenAiAssistantOptions } from "./ai/aiOpen";
 export { useAiAssistantPreference } from "./ai/aiPreference";
 export type { AiAssistantPreference } from "./ai/aiPreference";
 export { useAiPageContext, useCurrentAiContext, encodeAiContext } from "./ai/pageContext";
