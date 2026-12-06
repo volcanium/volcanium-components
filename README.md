@@ -73,6 +73,10 @@ Sous **640 px** (point de rupture `sm` de Tailwind), les composants passent en m
 
 ## Changelog
 
+### 3.36.1
+
+- `AiPageContext` accepte `details` (500 caractères) et `selection` (2000), transmis au hub par message (jamais dans l'URL).
+
 ### 3.36.0
 - `AiDock` : mobile revu (plein écran sur `visualViewport`, verrou de défilement, retour = fermer, focus rendu, paysage), `offset` + `--vc-ai-dock-bottom` / `--vc-ai-dock-right`, `closeOnFill`. Couches : dock 1100 au-dessus des modales (`Modal`, `FilePreviewModal`), notifications et toasts 1200 ; `data-vc-ai-allow` dans les pièges de focus.
 - `useAiTarget` / `registerAiTarget` : champs inscriptibles par l'IA (`volcanium-ia:context` avec `fields`, `volcanium-ia:fill`, évènement `volcanium-ia:filled`).

@@ -10,6 +10,10 @@ export interface AiPageContext {
   id: string;
   /** Titre lisible (objet du mail, nom du fichier…). Tronque a 200 caracteres. */
   title: string;
+  /** Detail de l'ecran (liste ouverte, filtre, selection, redaction en cours…), 500 caracteres au plus ; transmis par message, jamais dans l'URL. */
+  details?: string;
+  /** Texte selectionne par la personne (2000 caracteres au plus) ; transmis par message, jamais dans l'URL. */
+  selection?: string;
 }
 
 let current: AiPageContext | null = null;
@@ -34,12 +38,13 @@ export function encodeAiContext(ctx: AiPageContext): string {
  */
 export function useAiPageContext(ctx: AiPageContext | null): void {
   const app = ctx?.app, kind = ctx?.kind, id = ctx?.id, title = ctx?.title;
+  const details = ctx?.details?.slice(0, 500), selection = ctx?.selection?.slice(0, 2000);
   useEffect(() => {
     if (app === undefined || kind === undefined || id === undefined || title === undefined) return undefined;
-    const mine: AiPageContext = { app, kind, id, title };
+    const mine: AiPageContext = { app, kind, id, title, ...(details ? { details } : {}), ...(selection ? { selection } : {}) };
     publish(mine);
     return () => { if (current === mine) publish(null); };
-  }, [app, kind, id, title]);
+  }, [app, kind, id, title, details, selection]);
 }
 
 /** Contexte declare par la page courante (lu par le lanceur). */
