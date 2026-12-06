@@ -223,3 +223,10 @@ export { useAiAssistantPreference } from "./ai/aiPreference";
 export type { AiAssistantPreference } from "./ai/aiPreference";
 export { useAiPageContext, useCurrentAiContext, encodeAiContext } from "./ai/pageContext";
 export type { AiPageContext } from "./ai/pageContext";
+// Champs inscriptibles par l'IA (3.36.0) et passage du focus entre modale et chatbot.
+export { useAiTarget, registerAiTarget, AI_FILLED_EVENT, MAX_FIELD_TEXT, MAX_FIELDS, MAX_FILL_TEXT } from "./ai/aiTargets";
+export type { AiTarget, AiField, AiFill } from "./ai/aiTargets";
+export { AI_CONTEXT_MESSAGE, AI_FILL_MESSAGE } from "./ai/aiFrame";
+export { AI_ALLOW_ATTR } from "./ai/aiAllow";
+export { AI_DOCK_Z, NOTIFICATION_Z } from "./ai/aiLayout";
+export type { AiDockOffset } from "./ai/aiLayout";

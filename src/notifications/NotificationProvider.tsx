@@ -307,7 +307,7 @@ export function NotificationProvider({ compteUrl, userId, showCards = true, ring
       <HistoryCtx.Provider value={historyApi}>
       {children}
       {showCards && visible.length > 0 && (
-        <div className="pointer-events-none fixed right-4 top-4 max-sm:top-[max(1rem,env(safe-area-inset-top))] z-[100] flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2" aria-live="assertive">
+        <div className="pointer-events-none fixed right-4 top-4 max-sm:top-[max(1rem,env(safe-area-inset-top))] z-1200 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2" aria-live="assertive">
           {visible.map((n) => (
             <NotificationCard
               key={n.id}

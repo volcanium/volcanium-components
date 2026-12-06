@@ -1,4 +1,5 @@
 import { encodeAiContext, type AiPageContext } from "./pageContext";
+import { MAX_FILL_TEXT, type AiField, type AiFill } from "./aiTargets";
 
 /**
  * Protocole de l'iframe de Volcanium IA (interne/ia/docs/04-integration-apps.md) : adresses, origine et filtrage des messages.
@@ -76,4 +77,28 @@ export function buildPrefill(p: AiPrefill): { type: string; text: string; send?:
 export function prefillDelays(freshFrame: boolean, send: boolean): number[] {
   if (!freshFrame) return [0];
   return send ? [500] : [350, 1200];
+}
+
+export const AI_FILL_MESSAGE = "volcanium-ia:fill";
+
+/** Message `volcanium-ia:context` : contexte de la page + instantane borne des champs inscriptibles (`fields` toujours present, eventuellement vide). */
+export function buildContextMessage(ctx: AiPageContext | null, fields: AiField[]): { type: string; ctx: AiPageContext | null; fields: AiField[] } {
+  return { type: AI_CONTEXT_MESSAGE, ctx, fields };
+}
+
+/**
+ * Message `volcanium-ia:fill` du hub, SI ET SEULEMENT SI il vient de l'origine du hub ET de la fenetre de NOTRE iframe.
+ * `target` : chaine non vide ; `text` : chaine (bornee a 20000 caracteres) ; `mode` : `replace` (defaut) ou `append`, toute autre valeur = message ignore.
+ */
+export function parseFill(
+  event: { origin: string; source: unknown; data: unknown },
+  origin: string | null,
+  frameWindow: unknown,
+): AiFill | null {
+  if (!origin || !frameWindow || event.origin !== origin || event.source !== frameWindow) return null;
+  const d = event.data as { type?: unknown; target?: unknown; text?: unknown; mode?: unknown } | null;
+  if (!d || typeof d !== "object" || d.type !== AI_FILL_MESSAGE) return null;
+  if (typeof d.target !== "string" || !d.target || d.target.length > 200 || typeof d.text !== "string") return null;
+  if (d.mode !== undefined && d.mode !== "replace" && d.mode !== "append") return null;
+  return { target: d.target, text: d.text.slice(0, MAX_FILL_TEXT), mode: d.mode === "append" ? "append" : "replace" };
 }

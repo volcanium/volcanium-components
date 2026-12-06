@@ -36,7 +36,7 @@ export default function ToastProvider({ children }: ToastProviderProps) {
   return (
     <>
       {children}
-      <div className="fixed top-4 right-4 max-sm:left-3 max-sm:right-3 max-sm:top-[max(0.75rem,env(safe-area-inset-top))] flex flex-col gap-2 z-50">
+      <div className="fixed top-4 right-4 max-sm:left-3 max-sm:right-3 max-sm:top-[max(0.75rem,env(safe-area-inset-top))] flex flex-col gap-2 z-1200">
         <AnimatePresence>
           {toasts.map(t => (
             <Toast key={t.id} {...t} onClose={() => remove(t.id)} />

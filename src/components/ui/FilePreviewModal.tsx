@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { IconChevronLeft, IconChevronRight, IconDownload, IconExternalLink, IconFileOff, IconX } from "@tabler/icons-react";
 import { useLanguage } from "../../utils/useLanguage";
+import { aiAllowFocusables, edgeTarget, isFromAiAllow } from "../../ai/aiAllow";
 import IconButton from "./IconButton";
 import Button from "./Button";
 import { downloadItem, formatFileSize, previewKind, type FilePreviewItem } from "./filePreview";
@@ -89,20 +90,18 @@ export default function FilePreviewModal({ open, onClose, items, index = 0, onIn
       } else if (e.key === "Tab" && dialogRef.current) {
         const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])')).filter((el) => !el.hasAttribute("disabled"));
         if (focusable.length === 0) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
+        // Le chatbot flottant (au-dessus, `data-vc-ai-allow`) fait partie du cycle de Tab.
+        const to = edgeTarget(focusable, aiAllowFocusables(), document.activeElement as HTMLElement | null, e.shiftKey);
+        if (to) {
           e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
+          to.focus();
         }
       }
     };
     // Échap sur keyup en phase de capture : la visionneuse ferme seule, sans refermer en même temps une modale ouverte dessous (qui écoute keyup sur `window`).
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      if (isFromAiAllow(e.target)) return; // Echap dans le chatbot flottant ne ferme pas la visionneuse
       e.stopImmediatePropagation();
       latest.current.onClose();
     };

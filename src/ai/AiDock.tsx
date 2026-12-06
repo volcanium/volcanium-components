@@ -5,7 +5,10 @@ import { IconExternalLink, IconSparkles, IconX } from "@tabler/icons-react";
 import IconButton from "../components/ui/IconButton";
 import Notice from "../components/ui/Notice";
 import { useAi } from "./AiProvider";
-import { AI_CONTEXT_MESSAGE, buildPrefill, embedUrl, hubOrigin, hubUrl, parseChanged, prefillDelays } from "./aiFrame";
+import { buildContextMessage, buildPrefill, embedUrl, hubOrigin, hubUrl, parseChanged, parseFill, prefillDelays } from "./aiFrame";
+import { AI_ALLOW_ATTR, dockTabKeyDown, topModal } from "./aiAllow";
+import { COMPACT_QUERY, offsetVars, overflowAfterUnlock, viewportBox, type AiDockOffset, type ViewportBox } from "./aiLayout";
+import { applyFill, FIELDS_DEBOUNCE_MS, fieldsKey, listAiTargets, snapshotFields, subscribeAiTargets } from "./aiTargets";
 import { listenAiOpen, type OpenAiAssistantOptions } from "./aiOpen";
 import { useAiAssistantPreference } from "./aiPreference";
 import { useCurrentAiContext, type AiPageContext } from "./pageContext";
@@ -39,14 +42,38 @@ export interface AiDockProps {
   selectionAskLabel?: string;
   /** Classes ajoutées au bouton flottant (ajustements de position simples). */
   className?: string;
+  /**
+   * Décalage du bouton (et du panneau sur grand écran) par rapport aux bords, ex. `{ bottom: "4.5rem" }` au-dessus d'une barre d'onglets.
+   * Pose les variables CSS `--vc-ai-dock-bottom` / `--vc-ai-dock-right` (réglables aussi depuis une feuille de style). La zone sûre reste un plancher.
+   * @default { bottom: "1rem", right: "1rem" }
+   */
+  offset?: AiDockOffset;
+  /** Refermer le panneau après un remplissage par l'IA (`volcanium-ia:fill`) pour qu'on voie le champ rempli. @default true sur mobile (panneau plein écran), false sinon */
+  closeOnFill?: boolean;
 }
 
 /** Délai sans événement `load` de l'iframe avant de conclure qu'elle est refusée. */
 const LOAD_TIMEOUT_MS = 15000;
 
 /** Marge du bouton et du panneau par rapport au bord, sans passer sous l'encoche ni la barre d'accueil. */
-const EDGE_BOTTOM = "bottom-[max(1rem,env(safe-area-inset-bottom))]";
-const EDGE_RIGHT = "right-[max(1rem,env(safe-area-inset-right))]";
+const EDGE_BOTTOM = "bottom-[max(var(--vc-ai-dock-bottom,1rem),env(safe-area-inset-bottom,0px))]";
+const EDGE_RIGHT = "right-[max(var(--vc-ai-dock-right,1rem),env(safe-area-inset-right,0px))]";
+/** Couche du bouton et du panneau : au-dessus des modales de la lib (50) et de l'aperçu de fichiers (1000), sous les notifications (1200). Voir `AI_DOCK_Z`. */
+const DOCK_Z = "z-1100";
+
+/** Vrai en mode compact (téléphone, ou paysage bas tactile) : le panneau passe en plein écran. */
+function useCompact(): boolean {
+  const [compact, setCompact] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(COMPACT_QUERY).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return undefined;
+    const mq = window.matchMedia(COMPACT_QUERY);
+    const on = () => setCompact(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return compact;
+}
 
 /**
  * Chatbot flottant « Volcanium IA » : mode standard de l'IA dans les apps (remplace le lanceur en onglet).
@@ -57,7 +84,7 @@ const EDGE_RIGHT = "right-[max(1rem,env(safe-area-inset-right))]";
  * (`useAiAssistantPreference`) ; il reste caché tant que cette préférence n'est pas connue (pas de scintillement).
  * À monter une seule fois dans la mise en page connectée de l'app. L'iframe est créée à la première ouverture puis gardée masquée : la conversation survit.
  */
-export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, frameTitle, changedLabel, reloadLabel, onChanged, selectionAsk, selectionAskLabel, className }: AiDockProps) {
+export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, frameTitle, changedLabel, reloadLabel, onChanged, selectionAsk, selectionAskLabel, className, offset, closeOnFill }: AiDockProps) {
   const { enabled, appUrl } = useAi();
   const pref = useAiAssistantPreference();
   const pageCtx = useCurrentAiContext();
@@ -76,8 +103,13 @@ export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, fr
   const panel = useRef<HTMLDivElement>(null);
   const loaded = useRef(false);
   const wasOpen = useRef(false);
-  const live = useRef({ onChanged, ctx, origin });
-  live.current = { onChanged, ctx, origin };
+  const compact = useCompact();
+  const [box, setBox] = useState<ViewportBox | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const pushed = useRef(false);
+  const closeRef = useRef<() => void>(() => {});
+  const live = useRef({ onChanged, ctx, origin, closeOnFill, compact });
+  live.current = { onChanged, ctx, origin, closeOnFill, compact };
   const pendingTimers = useRef<number[]>([]);
   const overrideRef = useRef<AiPageContext | null>(null);
   const panelId = useMemo(() => `vc-ai-dock-${Math.random().toString(36).slice(2, 8)}`, []);
@@ -87,23 +119,84 @@ export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, fr
     // Fin du lien avec la demande : retour au contexte de la page.
     overrideRef.current = null;
     setOverride(null);
-  }, []);
+    // Entree d'historique poussee a l'ouverture mobile : on la retire (le retour du navigateur, lui, l'a deja retiree).
+    if (pushed.current) {
+      pushed.current = false;
+      const st = window.history.state as { vcAiDock?: string } | null;
+      if (st && st.vcAiDock === panelId) window.history.back();
+    }
+  }, [panelId]);
+  closeRef.current = close;
   const openPanel = () => {
+    opener.current = document.activeElement as HTMLElement | null;
     if (!src && appUrl) setSrc(embedUrl(appUrl, ctx));
     setOpen(true);
   };
 
-  // Le focus passe au panneau a l'ouverture (Echap y fonctionne), puis revient au bouton a la fermeture.
+  // Le focus passe au panneau a l'ouverture (Echap y fonctionne), puis revient a l'element qui l'avait (sinon au bouton) a la fermeture.
   useEffect(() => {
-    if (open) { wasOpen.current = true; panel.current?.focus(); }
-    else if (wasOpen.current) { wasOpen.current = false; button.current?.focus(); }
+    if (open) { wasOpen.current = true; panel.current?.focus({ preventScroll: true }); }
+    else if (wasOpen.current) {
+      wasOpen.current = false;
+      const o = opener.current;
+      opener.current = null;
+      if (o && o !== document.body && o.isConnected) o.focus(); else button.current?.focus();
+    }
   }, [open]);
+
+  // Mobile : le bouton / geste « retour » ferme le panneau (une entree d'historique par ouverture).
+  useEffect(() => {
+    if (!open || !compact) return undefined;
+    try {
+      const cur = window.history.state;
+      window.history.pushState({ ...(cur && typeof cur === "object" ? cur : {}), vcAiDock: panelId }, "");
+      pushed.current = true;
+    } catch { return undefined; }
+    const onPop = () => {
+      if (!pushed.current) return;
+      pushed.current = false;
+      setOpen(false);
+      overrideRef.current = null;
+      setOverride(null);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [open, compact, panelId]);
+
+  // Mobile : l'arriere-plan ne defile pas ; le panneau suit le viewport visuel (clavier virtuel, barre d'adresse).
+  useEffect(() => {
+    if (!open || !compact) { setBox(null); return undefined; }
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const vv = window.visualViewport;
+    const update = () => setBox((b) => {
+      const n = viewportBox(vv, window.innerHeight);
+      return b && b.height === n.height && b.top === n.top && b.keyboard === n.keyboard ? b : n;
+    });
+    update();
+    vv?.addEventListener("resize", update);
+    vv?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    return () => {
+      document.body.style.overflow = overflowAfterUnlock(prev, !!topModal());
+      vv?.removeEventListener("resize", update);
+      vv?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [open, compact]);
 
   // Messages du hub : seulement ceux de son origine ET de NOTRE iframe.
   useEffect(() => {
     if (!active) return undefined;
     const onMessage = (e: MessageEvent) => {
-      const m = parseChanged(e, live.current.origin, frame.current?.contentWindow ?? null);
+      const win = frame.current?.contentWindow ?? null;
+      // L'IA ecrit dans un champ declare (jamais d'envoi) ; sur mobile on referme pour montrer le champ rempli.
+      const f = parseFill(e, live.current.origin, win);
+      if (f) {
+        if (applyFill(f) && (live.current.closeOnFill ?? live.current.compact)) closeRef.current();
+        return;
+      }
+      const m = parseChanged(e, live.current.origin, win);
       if (!m) return;
       if (live.current.onChanged) live.current.onChanged(m);
       else setChanged(true);
@@ -115,7 +208,7 @@ export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, fr
   const sendContext = useCallback(() => {
     const o = live.current.origin;
     if (!o) return;
-    try { frame.current?.contentWindow?.postMessage({ type: AI_CONTEXT_MESSAGE, ctx: live.current.ctx }, o); } catch { /* iframe fermee */ }
+    try { frame.current?.contentWindow?.postMessage(buildContextMessage(live.current.ctx, snapshotFields(listAiTargets())), o); } catch { /* iframe fermee */ }
   }, []);
 
   const sendPrefill = useCallback((p: OpenAiAssistantOptions) => {
@@ -137,12 +230,31 @@ export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, fr
   }, [clearPending, sendPrefill]);
   useEffect(() => clearPending, [clearPending]);
 
+  // Panneau ouvert : instantane a jour a l'ouverture, puis ré-envoye (anti-rebond) quand le texte d'un champ declare change.
+  useEffect(() => {
+    if (!active || !open) return undefined;
+    if (loaded.current) sendContext();
+    let last = fieldsKey(snapshotFields(listAiTargets()));
+    let timer: number | undefined;
+    const check = () => {
+      const k = fieldsKey(snapshotFields(listAiTargets()));
+      if (k === last) return;
+      last = k;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => { if (loaded.current) sendContext(); }, FIELDS_DEBOUNCE_MS);
+    };
+    const unsub = subscribeAiTargets(check);
+    const poll = window.setInterval(check, 400); // champs non controles (editeur riche) : pas de rendu a ecouter
+    return () => { unsub(); window.clearInterval(poll); window.clearTimeout(timer); };
+  }, [active, open, sendContext]);
+
   // `openAiAssistant()` : ouvre le panneau, impose le contexte fourni, puis pre-remplit quand l'iframe est prete.
   const hasSrc = useRef(false);
   hasSrc.current = !!src;
   useEffect(() => {
     if (!active || !appUrl) return undefined;
     return listenAiOpen((opts) => {
+      if (!wasOpen.current) opener.current = document.activeElement as HTMLElement | null;
       if (opts.context) { overrideRef.current = opts.context; live.current = { ...live.current, ctx: opts.context }; setOverride(opts.context); }
       const effective = overrideRef.current ?? pageCtx;
       const fresh = !hasSrc.current;
@@ -172,11 +284,11 @@ export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, fr
 
   const reload = () => window.location.reload();
   return createPortal(
-    <div className="font-vc-main text-vc-text">
+    <div {...{ [AI_ALLOW_ATTR]: "" }} style={offsetVars(offset)} onKeyDown={dockTabKeyDown} className="font-vc-main text-vc-text">
       {!open && changed && !onChanged && changedLabel && reloadLabel && (
         <div
           role="status"
-          className={clsx("fixed z-40 flex max-w-[min(20rem,calc(100vw-2rem))] items-center gap-2 rounded-lg border border-vc-line-strong bg-vc-container py-2 pl-3 pr-1 text-sm shadow-lg bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.5rem)]", EDGE_RIGHT)}
+          className={clsx("fixed flex max-w-[min(20rem,calc(100vw-2rem))] items-center gap-2 rounded-lg border border-vc-line-strong bg-vc-container py-2 pl-3 pr-1 text-sm shadow-lg bottom-[calc(max(var(--vc-ai-dock-bottom,1rem),env(safe-area-inset-bottom,0px))+3.5rem)]", DOCK_Z, EDGE_RIGHT)}
         >
           <span className="min-w-0">{changedLabel}</span>
           <button
@@ -194,8 +306,8 @@ export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, fr
           aria-expanded={false} aria-controls={src ? panelId : undefined} aria-haspopup="dialog"
           onClick={openPanel}
           className={clsx(
-            "fixed z-40 inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-vc-line-strong bg-vc-container text-vc-main shadow-lg motion-safe:transition-colors hover:bg-vc-veil-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vc-main/60",
-            EDGE_BOTTOM, EDGE_RIGHT, className,
+            "fixed inline-flex size-11 touch-manipulation cursor-pointer items-center justify-center rounded-full border border-vc-line-strong bg-vc-container text-vc-main shadow-lg motion-safe:transition-colors hover:bg-vc-veil-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vc-main/60",
+            DOCK_Z, EDGE_BOTTOM, EDGE_RIGHT, className,
           )}
         >
           <IconSparkles size={22} aria-hidden />
@@ -203,20 +315,27 @@ export function AiDock({ label, title, closeLabel, openHubLabel, failedLabel, fr
       )}
       {src && (
         <div
-          ref={panel} id={panelId} data-vc-ai-ignore="" role="dialog" aria-label={title} tabIndex={-1} data-open={open}
+          ref={panel} id={panelId} data-vc-ai-ignore="" role="dialog" aria-modal={compact ? true : undefined} aria-label={title} tabIndex={-1} data-open={open} data-compact={compact}
           onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }}
-          className="fixed inset-0 z-40 flex min-h-0 flex-col overflow-hidden bg-vc-back pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] outline-none data-[open=false]:hidden sm:inset-auto sm:bottom-4 sm:right-4 sm:h-[min(600px,calc(100dvh-2rem))] sm:w-[400px] sm:max-w-[calc(100vw-2rem)] sm:rounded-xl sm:border sm:border-vc-line-strong sm:p-0 sm:shadow-2xl"
+          style={compact && box ? { top: box.top, height: box.height, paddingBottom: box.keyboard ? 0 : undefined } : undefined}
+          className={clsx(
+            "fixed flex min-h-0 flex-col overflow-hidden bg-vc-back outline-none data-[open=false]:hidden",
+            DOCK_Z,
+            compact
+              ? "inset-x-0 top-0 h-dvh overscroll-contain pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]"
+              : clsx(EDGE_BOTTOM, EDGE_RIGHT, "h-[min(600px,calc(100dvh-2rem))] w-[400px] max-w-[calc(100vw-2rem)] rounded-xl border border-vc-line-strong shadow-2xl"),
+          )}
         >
-          <div className="flex h-12 shrink-0 items-center gap-2 border-b border-vc-line px-3">
+          <div className={clsx("flex shrink-0 items-center gap-2 border-b border-vc-line px-3", compact ? "h-14" : "h-12")}>
             <IconSparkles size={18} className="shrink-0 text-vc-main" aria-hidden />
             <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{title}</h2>
             <a
               href={hubUrl(appUrl, ctx)} target="_blank" rel="noopener" aria-label={openHubLabel} title={openHubLabel}
-              className="inline-flex size-11 items-center justify-center rounded-md text-vc-text/70 transition-colors hover:bg-vc-veil-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vc-main/50 sm:size-8"
+              className={clsx("inline-flex items-center justify-center rounded-md text-vc-text/70 transition-colors hover:bg-vc-veil-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vc-main/50", compact ? "size-11" : "size-8")}
             >
               <IconExternalLink size={16} aria-hidden />
             </a>
-            <IconButton label={closeLabel} onClick={close} className="max-sm:size-11"><IconX size={16} aria-hidden /></IconButton>
+            <IconButton label={closeLabel} onClick={close} className={compact ? "size-11! max-sm:size-11!" : undefined}><IconX size={compact ? 20 : 16} aria-hidden /></IconButton>
           </div>
           {failed && (
             <div className="shrink-0 p-3">

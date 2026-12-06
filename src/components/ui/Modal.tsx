@@ -8,6 +8,7 @@ import React from "react";
 import useKeyPress from "../../utils/useKeyPress";
 import { useEffect } from "react";
 import { useLanguage } from "../../utils/useLanguage";
+import { aiAllowFocusables, edgeTarget, isFromAiAllow } from "../../ai/aiAllow";
 
 /**
  * Modal de dialogue réutilisable avec animation, autofocus et raccourcis clavier.
@@ -100,14 +101,11 @@ export default function Modal(props: ModalProps) {
       'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
     );
     if (focusable.length === 0) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
+    // Le chatbot flottant (au-dessus de la modale, `data-vc-ai-allow`) fait partie du cycle de Tab.
+    const to = edgeTarget(Array.from(focusable), aiAllowFocusables(), document.activeElement as HTMLElement | null, e.shiftKey);
+    if (to) {
       e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
+      to.focus();
     }
   };
 
@@ -152,10 +150,14 @@ export default function Modal(props: ModalProps) {
     // Entrée dans un champ multiligne ajoute une ligne : elle ne valide pas la modale.
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+    // Entree sur un bouton du chatbot flottant ne valide pas la modale.
+    if (isFromAiAllow(target)) return;
     if (isOpen) handleConfrimBtn?.();
   });
 
-  useKeyPress("Escape", () => {
+  useKeyPress("Escape", (e) => {
+    // Echap dans le chatbot flottant ferme le chatbot, pas la modale.
+    if (isFromAiAllow(e.target)) return;
     if (isOpen) onClose();
   });
 

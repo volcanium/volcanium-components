@@ -4,7 +4,7 @@ export default function AiDockDoc() {
   return (
     <DocPage
       name="AiDock"
-      description={"Chatbot flottant Volcanium IA (3.34.0, 3.35.0), mode standard de l'IA dans les apps : bouton rond en bas à droite, panneau ancré (~400×600 px, plein écran sur téléphone) contenant le panel du hub en iframe. Invisible si l'IA n'est pas active ou si la personne l'a désactivé."}
+      description={"Chatbot flottant Volcanium IA (3.34.0, 3.35.0, 3.36.0), mode standard de l'IA dans les apps : bouton rond en bas à droite, panneau ancré (~400×600 px, plein écran sur téléphone) contenant le panel du hub en iframe. Invisible si l'IA n'est pas active ou si la personne l'a désactivé."}
     >
       <CodeBlock
         code={`// Mise en page connectée, une seule fois
@@ -33,6 +33,8 @@ useAiPageContext({ app: "mail", kind: "message", id: message.id, title: message.
           { name: "selectionAsk", type: "boolean", description: "Affiche aussi la bulle « Demander à l'IA » sur les sélections de texte (AiSelectionAsk). Défaut : false." },
           { name: "selectionAskLabel", type: "string", description: "Texte de la bulle de sélection. Défaut : label." },
           { name: "className", type: "string", description: "Classes du bouton flottant (ajustements simples)." },
+          { name: "offset", type: "{ bottom?: string; right?: string }", description: "Décalage du bouton (et du panneau sur grand écran), ex. { bottom: \"4.5rem\" } au-dessus d'une barre d'onglets. Pose --vc-ai-dock-bottom / --vc-ai-dock-right (réglables en CSS). Défaut 1rem ; la zone sûre reste un plancher. (3.36.0)" },
+          { name: "closeOnFill", type: "boolean", description: "Refermer le panneau après un remplissage par l'IA. Défaut : true sur mobile, false sinon. (3.36.0)" },
         ]}
       />
       <h2 className="text-2xl font-title text-main">Ouvrir le chatbot par programme : openAiAssistant (3.35.0)</h2>
@@ -74,6 +76,35 @@ useAiPageContext({ app: "mail", kind: "message", id: message.id, title: message.
 <div data-vc-ai-ignore>…</div>`}
       />
       <PropsTable rows={[{ name: "label", type: "string", description: "Texte de la bulle et nom accessible du bouton (traduit par l'app)." }]} />
+      <h2 className="text-2xl font-title text-main">Mobile, couches et focus (3.36.0)</h2>
+      <p className="text-white/70 max-w-2xl">
+        {"Sous 640 px (ou en paysage bas tactile) le panneau est plein écran : en-tête fixe, bouton fermer de 44 px, hauteur suivant visualViewport (le champ du hub reste visible avec le clavier virtuel), arrière-plan verrouillé, geste ou bouton retour = fermer, focus rendu à l'élément d'origine. Couches : Modal 50, popovers 999, FilePreviewModal / FullPageLoader 1000, AiDock 1100 (bouton et panneau, donc utilisable dans une modale de rédaction), notifications et toasts 1200. Le dock porte data-vc-ai-allow : les pièges de focus de Modal et FilePreviewModal l'incluent dans leur cycle de Tab, et Échap / Entrée venant du dock n'agissent pas sur la modale."}
+      </p>
+      <CodeBlock
+        code={`:root { --vc-ai-dock-bottom: 4.5rem; } /* au-dessus d'une barre d'onglets */
+// ou <AiDock offset={{ bottom: "4.5rem" }} />`}
+      />
+      <h2 className="text-2xl font-title text-main">Champs inscriptibles par l'IA : useAiTarget (3.36.0)</h2>
+      <p className="text-white/70 max-w-2xl">
+        {"useAiTarget({ id, label, getText, setText }) déclare un champ tant que le composant est monté (registerAiTarget(...) en impératif, retourne la fonction de désenregistrement). AiDock envoie au hub, avec le contexte, un instantané { type: \"volcanium-ia:context\", ctx, fields: [{ id, label, text }] } (3 champs au plus, texte tronqué à 4000 caractères, ré-envoi anti-rebond de 800 ms quand le texte change et que le panneau est ouvert ; jamais de champ type=password ni de champ non déclaré). Le hub répond { type: \"volcanium-ia:fill\", target, text, mode?: \"replace\" | \"append\" } (origine du hub ET fenêtre de l'iframe contrôlées, texte borné à 20000 caractères, id inconnu ignoré) : setText est appelé, puis l'évènement window volcanium-ia:filled ({ target }) est émis. Rien n'est jamais envoyé ni soumis. Sur mobile le panneau se referme après le remplissage (closeOnFill)."}
+      </p>
+      <CodeBlock
+        code={`// Rédaction d'un mail
+useAiTarget({
+  id: "mail-compose-body", label: "Corps du message",
+  getText: () => body,
+  setText: (text, mode) => setBody((b) => (mode === "append" ? b + text : text)),
+});`}
+      />
+      <PropsTable
+        rows={[
+          { name: "id", type: "string", description: "Identifiant stable (mail-compose-body, chat-input)." },
+          { name: "label", type: "string", description: "Nom lisible du champ, montré à l'IA." },
+          { name: "getText", type: "() => string", description: "Texte actuel." },
+          { name: "setText", type: "(text: string, mode: \"replace\" | \"append\") => void", description: "Écrit dans le champ ; l'app décide du focus." },
+          { name: "type", type: "string", description: "\"password\" : jamais enregistré (facultatif)." },
+        ]}
+      />
       <h2 className="text-2xl font-title text-main">Préférence personnelle</h2>
       <p className="text-white/70 max-w-2xl">
         {"Le dock lit GET {compteUrl}/user/preferences/ai-assistant -> { enabled: boolean } (cookies inclus). Il reste caché tant que la réponse n'est pas arrivée ; enabled:false le masque ; une erreur réseau ou un 401 vaut « activé ». Le dernier état est gardé en sessionStorage. useAiAssistantPreference() renvoie { enabled, loading }. L'adresse de Compte vient de AiProvider (compteUrl), à défaut de PresenceProvider."}
