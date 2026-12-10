@@ -33,6 +33,8 @@ export type { ModalProps, ModalButtonConfig } from "./components/ui/Modal";
 export { default as ToastProvider } from "./components/ui/Toast";
 export type { ToastProps } from "./components/ui/Toast";
 export { notify } from "./components/ui/notify";
+export { default as UndoToast, useUndoToast } from "./components/ui/UndoToast";
+export type { UndoToastProps, UndoEntry, UseUndoToast } from "./components/ui/UndoToast";
 export { default as InDev } from "./components/ui/InDev";
 export { default as Input } from "./components/ui/Input";
 export { default as Table, TableIconButton } from "./components/ui/Table";

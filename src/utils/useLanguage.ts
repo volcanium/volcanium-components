@@ -142,7 +142,8 @@ export type TranslationKey =
   | "notif_unread"
   | "notif_just_now"
   | "notif_body_call_incoming"
-  | "notif_body_call_incoming_audio";
+  | "notif_body_call_incoming_audio"
+  | "undo";
 
 type Dictionary = Record<TranslationKey, string>;
 
@@ -289,6 +290,7 @@ const dictionaries: Record<"fr" | "en" | "es", Dictionary> = {
     notif_just_now: "À l’instant",
     notif_body_call_incoming: "Appel vidéo entrant…",
     notif_body_call_incoming_audio: "Appel audio entrant…",
+    undo: "Annuler",
   },
   en: {
     rte_toolbar: "Formatting",
@@ -432,6 +434,7 @@ const dictionaries: Record<"fr" | "en" | "es", Dictionary> = {
     notif_just_now: "Just now",
     notif_body_call_incoming: "Incoming video call…",
     notif_body_call_incoming_audio: "Incoming audio call…",
+    undo: "Undo",
   },
   es: {
     rte_toolbar: "Formato",
@@ -575,6 +578,7 @@ const dictionaries: Record<"fr" | "en" | "es", Dictionary> = {
     notif_just_now: "Ahora mismo",
     notif_body_call_incoming: "Videollamada entrante…",
     notif_body_call_incoming_audio: "Llamada de audio entrante…",
+    undo: "Deshacer",
   },
 };
 

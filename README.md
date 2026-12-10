@@ -73,6 +73,10 @@ Sous **640 px** (point de rupture `sm` de Tailwind), les composants passent en m
 
 ## Changelog
 
+### 3.37.0
+
+- `UndoToast` et `useUndoToast(timeoutMs = 6000)` : barre « Annuler » après une action rapide (élément terminé, supprimé, déplacé), en bas et centrée, une seule à la fois. `show({ message, undo, onExpire? })` remplace la barre visible et confirme son action (`onExpire`) ; l'action est aussi confirmée au bout du délai, à la fermeture et quand la page est quittée. Ctrl/Cmd+Z annule hors des champs de saisie. Même surface que les toasts (`bg-vc-container`, filet `vc-line-strong`), juste dans les deux thèmes. Placer `element` une fois dans la page ; `bottomClassName` pour la décaler (défaut au-dessus du dock mobile). Clé de traduction `undo` (fr/en/es).
+
 ### 3.36.1
 
 - `AiPageContext` accepte `details` (500 caractères) et `selection` (2000), transmis au hub par message (jamais dans l'URL).
